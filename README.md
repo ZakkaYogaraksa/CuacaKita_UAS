@@ -1,16 +1,36 @@
-# modul_uts
 
-A new Flutter project.
+# CuacaKita
 
-## Getting Started
+CuacaKita adalah aplikasi informasi cuaca berbasis Flutter yang menampilkan kondisi cuaca berdasarkan kota yang dicari pengguna.
 
-This project is a starting point for a Flutter application.
+## Fitur Utama
 
-A few resources to get you started if this is your first Flutter project:
+- Pencarian kota secara manual
+- Informasi suhu dan kondisi cuaca saat ini
+- Informasi suhu terasa, kelembapan, dan kecepatan angin
+- Prakiraan cuaca selama lima hari
+- Dark mode dan light mode
+- Indikator loading, pesan error, dan tombol coba lagi
 
-- [Lab: Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Cookbook: Useful Flutter samples](https://docs.flutter.dev/cookbook)
+## Teknologi
 
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+- Flutter dan Dart
+- Paket `http`
+- Open-Meteo Geocoding API
+- Open-Meteo Forecast API
+- FutureBuilder untuk menangani proses asynchronous
+
+## Cara Menjalankan
+
+1. Instal Flutter SDK dan siapkan emulator Android atau perangkat.
+2. Clone repository ini.
+3. Buka folder project di VS Code.
+4. Jalankan `flutter pub get`.
+5. Jalankan `flutter run`.
+
+Aplikasi memerlukan koneksi internet untuk mengambil data cuaca.
+
+## Sumber Data
+
+- https://open-meteo.com/en/docs/geocoding-api
+- https://open-meteo.com/en/docs
