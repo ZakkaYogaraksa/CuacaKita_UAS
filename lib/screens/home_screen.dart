@@ -1,7 +1,11 @@
 import 'package:flutter/material.dart';
 
+import '../models/location_model.dart';
 import '../models/weather_model.dart';
 import '../services/weather_service.dart';
+import '../utils/weather_helper.dart';
+import 'compare_cities_screen.dart';
+import 'detail_weather_screen.dart';
 
 class HomeScreen extends StatefulWidget {
   final bool isDarkMode;
@@ -38,14 +42,18 @@ class _HomeScreenState extends State<HomeScreen> {
     super.dispose();
   }
 
-  void _searchCity() {
-    final city = _controller.text.trim();
+  void _searchCity([String? customCity]) {
+    final city = (customCity ?? _controller.text).trim();
 
     if (city.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Masukkan nama kota terlebih dahulu.')),
       );
       return;
+    }
+
+    if (customCity != null) {
+      _controller.text = customCity;
     }
 
     setState(() {
@@ -60,6 +68,31 @@ class _HomeScreenState extends State<HomeScreen> {
     setState(() {
       _weatherFuture = _service.getCityWeather(_currentCity);
     });
+  }
+
+  Future<void> _openCompareCities() async {
+    final selectedCity = await Navigator.push<String>(
+      context,
+      MaterialPageRoute(
+        builder: (context) => const CompareCitiesScreen(),
+      ),
+    );
+
+    if (selectedCity != null && selectedCity.isNotEmpty) {
+      _searchCity(selectedCity);
+    }
+  }
+
+  void _openDetailWeather(LocationModel location, DailyWeather day) {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (context) => DetailWeatherScreen(
+          location: location,
+          dailyWeather: day,
+        ),
+      ),
+    );
   }
 
   @override
@@ -117,6 +150,12 @@ class _HomeScreenState extends State<HomeScreen> {
                       ],
                     ),
                   ),
+                  // Tombol navigasi menuju halaman Cuaca Kota Populer
+                  IconButton(
+                    onPressed: _openCompareCities,
+                    tooltip: 'Bandingkan cuaca kota populer',
+                    icon: const Icon(Icons.location_city_rounded, size: 26),
+                  ),
                   IconButton(
                     onPressed: widget.onToggleTheme,
                     tooltip: widget.isDarkMode
@@ -126,7 +165,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       widget.isDarkMode
                           ? Icons.light_mode_rounded
                           : Icons.dark_mode_rounded,
-                      size: 27,
+                      size: 26,
                     ),
                   ),
                 ],
@@ -142,7 +181,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   hintText: 'Cari kota, misalnya Surabaya',
                   prefixIcon: const Icon(Icons.search),
                   suffixIcon: IconButton(
-                    onPressed: _searchCity,
+                    onPressed: () => _searchCity(),
                     tooltip: 'Cari kota',
                     icon: const Icon(Icons.arrow_forward_rounded),
                   ),
@@ -316,7 +355,7 @@ class _HomeScreenState extends State<HomeScreen> {
                         ),
                         const SizedBox(height: 10),
                         Text(
-                          _weatherDescription(weather.weatherCode),
+                          WeatherHelper.getDescription(weather.weatherCode),
                           style: const TextStyle(
                             color: Colors.white,
                             fontSize: 17,
@@ -332,7 +371,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     ),
                   ),
                   Icon(
-                    _weatherIcon(weather.weatherCode, weather.isDay),
+                    WeatherHelper.getIcon(weather.weatherCode, weather.isDay),
                     size: 90,
                     color: Colors.white,
                   ),
@@ -373,21 +412,36 @@ class _HomeScreenState extends State<HomeScreen> {
         ),
         const SizedBox(height: 26),
 
-        Text(
-          'Prakiraan 5 Hari',
-          style: TextStyle(
-            fontSize: 21,
-            fontWeight: FontWeight.bold,
-            color: colors.onSurface,
-          ),
-        ),
-        const SizedBox(height: 5),
-        Text(
-          'Perkiraan suhu minimum dan maksimum',
-          style: TextStyle(color: colors.onSurfaceVariant),
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Prakiraan 5 Hari',
+                  style: TextStyle(
+                    fontSize: 21,
+                    fontWeight: FontWeight.bold,
+                    color: colors.onSurface,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  'Ketuk hari untuk melihat detail per jam',
+                  style: TextStyle(
+                    fontSize: 13,
+                    color: colors.onSurfaceVariant,
+                  ),
+                ),
+              ],
+            ),
+          ],
         ),
         const SizedBox(height: 14),
-        ...weather.forecast.map(_forecastCard),
+        ...weather.forecast.map(
+          (day) => _forecastCard(result.location, day),
+        ),
       ],
     );
   }
@@ -414,121 +468,89 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  Widget _forecastCard(DailyWeather day) {
+  Widget _forecastCard(LocationModel location, DailyWeather day) {
     final colors = Theme.of(context).colorScheme;
 
-    const weekdays = [
-      'Senin',
-      'Selasa',
-      'Rabu',
-      'Kamis',
-      'Jumat',
-      'Sabtu',
-      'Minggu',
-    ];
-
-    final dayName = weekdays[day.date.weekday - 1];
+    final dayName = WeatherHelper.formatDayName(day.date);
     final date =
         '${day.date.day.toString().padLeft(2, '0')}/'
         '${day.date.month.toString().padLeft(2, '0')}';
 
-    return Container(
-      margin: const EdgeInsets.only(bottom: 10),
-      padding: const EdgeInsets.symmetric(vertical: 15, horizontal: 16),
-      decoration: BoxDecoration(
-        color: Theme.of(context).cardColor,
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: () => _openDetailWeather(location, day),
         borderRadius: BorderRadius.circular(18),
-      ),
-      child: Row(
-        children: [
-          Expanded(
-            flex: 3,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  dayName,
-                  style: TextStyle(
-                    fontWeight: FontWeight.bold,
-                    fontSize: 15,
-                    color: colors.onSurface,
-                  ),
+        child: Container(
+          margin: const EdgeInsets.only(bottom: 10),
+          padding: const EdgeInsets.symmetric(vertical: 15, horizontal: 16),
+          decoration: BoxDecoration(
+            color: Theme.of(context).cardColor,
+            borderRadius: BorderRadius.circular(18),
+          ),
+          child: Row(
+            children: [
+              Expanded(
+                flex: 3,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      dayName,
+                      style: TextStyle(
+                        fontWeight: FontWeight.bold,
+                        fontSize: 15,
+                        color: colors.onSurface,
+                      ),
+                    ),
+                    const SizedBox(height: 3),
+                    Text(
+                      date,
+                      style: TextStyle(
+                        color: colors.onSurfaceVariant,
+                        fontSize: 12,
+                      ),
+                    ),
+                  ],
                 ),
-                const SizedBox(height: 3),
-                Text(
-                  date,
+              ),
+              Icon(
+                WeatherHelper.getIcon(day.weatherCode, true),
+                color: const Color(0xFF69B7FF),
+                size: 30,
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                flex: 3,
+                child: Text(
+                  WeatherHelper.getDescription(day.weatherCode),
                   style: TextStyle(
                     color: colors.onSurfaceVariant,
                     fontSize: 12,
                   ),
+                  textAlign: TextAlign.center,
                 ),
-              ],
-            ),
+              ),
+              const SizedBox(width: 6),
+              Text(
+                '${day.maxTemperature.round()}° / '
+                '${day.minTemperature.round()}°',
+                style: TextStyle(
+                  fontWeight: FontWeight.bold,
+                  fontSize: 13,
+                  color: colors.onSurface,
+                ),
+              ),
+              const SizedBox(width: 6),
+              Icon(
+                Icons.chevron_right_rounded,
+                size: 20,
+                color: colors.onSurfaceVariant,
+              ),
+            ],
           ),
-          Icon(
-            _weatherIcon(day.weatherCode, true),
-            color: const Color(0xFF69B7FF),
-            size: 30,
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            flex: 3,
-            child: Text(
-              _weatherDescription(day.weatherCode),
-              style: TextStyle(color: colors.onSurfaceVariant, fontSize: 12),
-              textAlign: TextAlign.center,
-            ),
-          ),
-          const SizedBox(width: 8),
-          Text(
-            '${day.maxTemperature.round()}° / '
-            '${day.minTemperature.round()}°',
-            style: TextStyle(
-              fontWeight: FontWeight.bold,
-              fontSize: 13,
-              color: colors.onSurface,
-            ),
-          ),
-        ],
+        ),
       ),
     );
-  }
-
-  String _weatherDescription(int code) {
-    if (code == 0) return 'Cerah';
-    if (code == 1) return 'Cerah berawan';
-    if (code == 2) return 'Berawan sebagian';
-    if (code == 3) return 'Mendung';
-    if (code == 45 || code == 48) return 'Berkabut';
-    if (code >= 51 && code <= 57) return 'Gerimis';
-    if (code >= 61 && code <= 67) return 'Hujan';
-    if (code >= 71 && code <= 77) return 'Salju';
-    if (code >= 80 && code <= 82) return 'Hujan lokal';
-    if (code == 85 || code == 86) return 'Hujan salju';
-    if (code >= 95) return 'Badai petir';
-    return 'Kondisi bervariasi';
-  }
-
-  IconData _weatherIcon(int code, bool isDay) {
-    if (code == 0) {
-      return isDay ? Icons.wb_sunny_rounded : Icons.nightlight_round;
-    }
-    if (code <= 2) return Icons.wb_cloudy_rounded;
-    if (code == 3) return Icons.cloud_rounded;
-    if (code == 45 || code == 48) return Icons.foggy;
-    if (code >= 51 && code <= 67) {
-      return Icons.grain_rounded;
-    }
-    if (code >= 71 && code <= 77) {
-      return Icons.ac_unit_rounded;
-    }
-    if (code >= 80 && code <= 82) {
-      return Icons.water_drop_rounded;
-    }
-    if (code == 85 || code == 86) {
-      return Icons.ac_unit_rounded;
-    }
-    if (code >= 95) return Icons.thunderstorm_rounded;
-    return Icons.cloud_rounded;
   }
 }
